@@ -16,14 +16,20 @@ import {
   LogOut,
   Menu,
   X,
+  CalendarDays,
+  Target,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import NotificationsBell from "@/components/NotificationsBell";
+import GlobalSearch from "@/components/GlobalSearch";
 
 const NAV = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/sales", label: "Sales", icon: TrendingUp },
   { href: "/budget", label: "Budget", icon: Wallet },
   { href: "/payroll", label: "Payroll", icon: Clock },
+  { href: "/calendar", label: "Calendar", icon: CalendarDays },
+  { href: "/goals", label: "Goals", icon: Target },
   { href: "/reports", label: "Reports", icon: FileText },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
@@ -65,6 +71,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
   const footer = (
     <div className="flex items-center gap-2 border-t border-slate-200 pt-3 dark:border-slate-800">
+      <NotificationsBell />
       <button
         onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
         className="btn-ghost flex-1 !px-2 text-xs"
@@ -94,6 +101,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             <p className="text-xs text-slate-500 dark:text-slate-400">Sales · Budget · Payroll</p>
           </div>
         </div>
+        <GlobalSearch />
         {nav}
         {footer}
       </aside>

@@ -17,6 +17,7 @@ import { useTable, useSettings } from "@/lib/useData";
 import { salesTotals, sum, round2 } from "@/lib/calc";
 import { fmtCurrency, fmtHours } from "@/lib/format";
 import { exportCsv } from "@/lib/csv";
+import { exportReportPdf, exportReportXlsx } from "@/lib/exportReport";
 import type { Sale, Expense, PayrollEntry, BudgetCategory } from "@/lib/types";
 
 type Period = "daily" | "weekly" | "monthly" | "quarterly" | "yearly" | "custom";
@@ -104,8 +105,32 @@ export default function ReportsPage() {
       largestExpenses,
       byCategory,
       counts: { sales: rSales.length, expenses: rExpenses.length, shifts: rPayroll.length },
+      rSales,
+      rExpenses,
+      rPayroll,
     };
   }, [sales, expenses, payroll, categories, range]);
+
+  const exportData = () => ({
+    periodLabel: `${format(range.from, "d MMM yyyy")} — ${format(range.to, "d MMM yyyy")}`,
+    currency,
+    summary: [
+      { metric: "Sales revenue (won)", value: fmtCurrency(report.totals.totalRevenue, currency) },
+      { metric: "Commission earned", value: fmtCurrency(report.totals.totalCommission, currency) },
+      { metric: "Win rate", value: `${report.totals.winRate.toFixed(0)}%` },
+      { metric: "Average sale", value: fmtCurrency(report.totals.averageSale, currency) },
+      { metric: "Largest sale", value: fmtCurrency(report.totals.largestSale, currency) },
+      { metric: "Total expenses", value: fmtCurrency(report.totalExpenses, currency) },
+      { metric: "Net pay", value: fmtCurrency(report.netPay, currency) },
+      { metric: "Hours worked", value: fmtHours(report.hours) },
+      { metric: "Total income", value: fmtCurrency(report.income, currency) },
+      { metric: "Profit", value: fmtCurrency(report.profit, currency) },
+    ],
+    sales: report.rSales,
+    expenses: report.rExpenses,
+    payroll: report.rPayroll,
+    categoryName: (id: string | null) => categories.find((c) => c.id === id)?.name ?? "—",
+  });
 
   const exportReport = () => {
     exportCsv(`report-${period}-${format(new Date(), "yyyy-MM-dd")}.csv`, [
@@ -140,9 +165,17 @@ export default function ReportsPage() {
         title="Reports"
         subtitle={`${format(range.from, "d MMM yyyy")} — ${format(range.to, "d MMM yyyy")}`}
         action={
-          <button onClick={exportReport} className="btn-primary">
-            <Download size={16} /> Export CSV
-          </button>
+          <div className="flex gap-2">
+            <button onClick={exportReport} className="btn-ghost">
+              <Download size={16} /> CSV
+            </button>
+            <button onClick={() => exportReportXlsx(exportData())} className="btn-ghost">
+              <Download size={16} /> Excel
+            </button>
+            <button onClick={() => exportReportPdf(exportData())} className="btn-primary">
+              <Download size={16} /> PDF
+            </button>
+          </div>
         }
       />
 
