@@ -55,6 +55,8 @@ export default function DashboardPage() {
   const { data: goals } = useTable<Goal>("goals", "created_at");
   const settings = useSettings();
   const currency = settings?.currency ?? "AUD";
+  const showPayroll = settings?.show_payroll ?? false;
+  const showBudget = settings?.show_budget ?? false;
 
   const now = new Date();
   const monthStart = startOfMonth(now);
@@ -156,17 +158,21 @@ export default function DashboardPage() {
     const commChange = round2(stats.monthCommission - stats.lastMonthCommission);
     if (commChange !== 0)
       list.push(`Commission is ${commChange > 0 ? "up" : "down"} ${fmtCurrency(Math.abs(commChange), currency)} vs last month.`);
-    const over = stats.budget.perCategory.filter((c) => c.over);
-    if (over.length) {
-      const names = categories.filter((c) => over.some((o) => o.id === c.id)).map((c) => c.name);
-      list.push(`Over budget in: ${names.join(", ")}.`);
-    } else if (categories.length) {
-      list.push("All budget categories are on track this month.");
+    if (showBudget) {
+      const over = stats.budget.perCategory.filter((c) => c.over);
+      if (over.length) {
+        const names = categories.filter((c) => over.some((o) => o.id === c.id)).map((c) => c.name);
+        list.push(`Over budget in: ${names.join(", ")}.`);
+      } else if (categories.length) {
+        list.push("All budget categories are on track this month.");
+      }
     }
-    const hoursDiff = round2(stats.monthHours - stats.lastMonthHours);
-    if (hoursDiff !== 0)
-      list.push(`You've worked ${Math.abs(hoursDiff).toFixed(0)} ${hoursDiff > 0 ? "more" : "fewer"} hours than last month.`);
-    if (stats.profit !== 0)
+    if (showPayroll) {
+      const hoursDiff = round2(stats.monthHours - stats.lastMonthHours);
+      if (hoursDiff !== 0)
+        list.push(`You've worked ${Math.abs(hoursDiff).toFixed(0)} ${hoursDiff > 0 ? "more" : "fewer"} hours than last month.`);
+    }
+    if (showPayroll && showBudget && stats.profit !== 0)
       list.push(
         stats.profit > 0
           ? `You're ${fmtCurrency(stats.profit, currency)} in profit this month — projected ${fmtCurrency(stats.profit * 12, currency)}/year.`
@@ -183,7 +189,7 @@ export default function DashboardPage() {
     const best = [...dayTotals.entries()].sort((a, b) => b[1] - a[1])[0];
     if (best) list.push(`Your best sales day is ${best[0]}.`);
     return list.slice(0, 5);
-  }, [stats, categories, sales, currency]);
+  }, [stats, categories, sales, currency, showBudget, showPayroll]);
 
   const salesGoal = goals.find((g) => g.goal_type === "sales");
 
@@ -211,21 +217,25 @@ export default function DashboardPage() {
           icon={Percent}
           tone="orange"
         />
-        <KpiCard
-          label="Hours Worked (month)"
-          value={fmtHours(stats.monthHours)}
-          change={pctChange(stats.monthHours, stats.lastMonthHours)}
-          icon={Clock}
-          tone="blue"
-        />
+        {showPayroll && (
+          <KpiCard
+            label="Hours Worked (month)"
+            value={fmtHours(stats.monthHours)}
+            change={pctChange(stats.monthHours, stats.lastMonthHours)}
+            icon={Clock}
+            tone="blue"
+          />
+        )}
         <KpiCard label="Average Sale" value={fmtCurrency(stats.avgSale, currency)} icon={BarChart3} tone="violet" />
         <KpiCard label="Win Rate" value={`${stats.winRate.toFixed(0)}%`} icon={Target} tone="emerald" />
-        <KpiCard
-          label="Budget Remaining"
-          value={fmtCurrency(stats.budget.totalRemaining, currency)}
-          icon={Wallet}
-          tone={stats.budget.totalRemaining < 0 ? "red" : "orange"}
-        />
+        {showBudget && (
+          <KpiCard
+            label="Budget Remaining"
+            value={fmtCurrency(stats.budget.totalRemaining, currency)}
+            icon={Wallet}
+            tone={stats.budget.totalRemaining < 0 ? "red" : "orange"}
+          />
+        )}
       </div>
 
       {/* Insights */}
@@ -301,37 +311,41 @@ export default function DashboardPage() {
           </ResponsiveContainer>
         </ChartCard>
 
-        <ChartCard title="Income vs expenses — 6 months">
-          <ResponsiveContainer width="100%" height={240}>
-            <BarChart data={monthlyChart}>
-              <CartesianGrid strokeDasharray="3 3" stroke="currentColor" opacity={0.1} />
-              <XAxis dataKey="name" tick={{ fontSize: 12 }} stroke="#94a3b8" />
-              <YAxis tick={{ fontSize: 12 }} stroke="#94a3b8" tickFormatter={(v) => fmtCurrency(v, currency, true)} />
-              <Tooltip formatter={(v: number) => fmtCurrency(v, currency)} />
-              <Legend wrapperStyle={{ fontSize: 12 }} />
-              <Bar dataKey="income" fill="#10B981" radius={[6, 6, 0, 0]} />
-              <Bar dataKey="expenses" fill="#F97316" radius={[6, 6, 0, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
-        </ChartCard>
-
-        <ChartCard title="Spending by category — this month">
-          {budgetPie.length ? (
+        {showPayroll && showBudget && (
+          <ChartCard title="Income vs expenses — 6 months">
             <ResponsiveContainer width="100%" height={240}>
-              <PieChart>
-                <Pie data={budgetPie} dataKey="value" nameKey="name" innerRadius={55} outerRadius={90} paddingAngle={3}>
-                  {budgetPie.map((_, i) => (
-                    <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} />
-                  ))}
-                </Pie>
+              <BarChart data={monthlyChart}>
+                <CartesianGrid strokeDasharray="3 3" stroke="currentColor" opacity={0.1} />
+                <XAxis dataKey="name" tick={{ fontSize: 12 }} stroke="#94a3b8" />
+                <YAxis tick={{ fontSize: 12 }} stroke="#94a3b8" tickFormatter={(v) => fmtCurrency(v, currency, true)} />
                 <Tooltip formatter={(v: number) => fmtCurrency(v, currency)} />
                 <Legend wrapperStyle={{ fontSize: 12 }} />
-              </PieChart>
+                <Bar dataKey="income" fill="#10B981" radius={[6, 6, 0, 0]} />
+                <Bar dataKey="expenses" fill="#F97316" radius={[6, 6, 0, 0]} />
+              </BarChart>
             </ResponsiveContainer>
-          ) : (
-            <p className="py-16 text-center text-sm text-slate-500">No expenses recorded this month.</p>
-          )}
-        </ChartCard>
+          </ChartCard>
+        )}
+
+        {showBudget && (
+          <ChartCard title="Spending by category — this month">
+            {budgetPie.length ? (
+              <ResponsiveContainer width="100%" height={240}>
+                <PieChart>
+                  <Pie data={budgetPie} dataKey="value" nameKey="name" innerRadius={55} outerRadius={90} paddingAngle={3}>
+                    {budgetPie.map((_, i) => (
+                      <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} />
+                    ))}
+                  </Pie>
+                  <Tooltip formatter={(v: number) => fmtCurrency(v, currency)} />
+                  <Legend wrapperStyle={{ fontSize: 12 }} />
+                </PieChart>
+              </ResponsiveContainer>
+            ) : (
+              <p className="py-16 text-center text-sm text-slate-500">No expenses recorded this month.</p>
+            )}
+          </ChartCard>
+        )}
       </div>
     </div>
   );

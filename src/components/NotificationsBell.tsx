@@ -22,12 +22,13 @@ export default function NotificationsBell() {
   useEffect(() => {
     (async () => {
       const supabase = createClient();
-      const [sales, expenses, categories, payroll, goals] = await Promise.all([
+      const [sales, expenses, categories, payroll, goals, settingsRes] = await Promise.all([
         supabase.from("sales").select("*"),
         supabase.from("expenses").select("*"),
         supabase.from("budget_categories").select("*"),
         supabase.from("payroll").select("*"),
         supabase.from("goals").select("*"),
+        supabase.from("settings").select("*").maybeSingle(),
       ]);
       setItems(
         buildNotifications({
@@ -37,6 +38,8 @@ export default function NotificationsBell() {
           payroll: (payroll.data as PayrollEntry[]) ?? [],
           goals: (goals.data as Goal[]) ?? [],
           now: new Date(),
+          includeBudget: settingsRes.data?.show_budget ?? false,
+          includePayroll: settingsRes.data?.show_payroll ?? false,
         })
       );
     })();
@@ -72,7 +75,7 @@ export default function NotificationsBell() {
       </button>
 
       {open && (
-        <div className="absolute left-0 bottom-full z-50 mb-2 max-h-96 w-80 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-2 shadow-xl lg:left-auto lg:right-0 dark:border-slate-700 dark:bg-slate-900">
+        <div className="absolute bottom-0 left-full z-50 ml-3 max-h-96 w-80 max-w-[calc(100vw-19rem)] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-2 shadow-xl dark:border-slate-700 dark:bg-slate-900">
           <p className="px-2 py-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400">Notifications</p>
           {items.length === 0 && <p className="p-4 text-center text-sm text-slate-400">All clear — nothing needs attention.</p>}
           {items.map((n) => (

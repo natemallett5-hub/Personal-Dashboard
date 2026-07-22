@@ -46,6 +46,8 @@ export default function CalendarPage() {
   const { data: goals } = useTable<Goal>("goals", "created_at");
   const settings = useSettings();
   const currency = settings?.currency ?? "AUD";
+  const showPayroll = settings?.show_payroll ?? false;
+  const showBudget = settings?.show_budget ?? false;
 
   const [month, setMonth] = useState(() => startOfMonth(new Date()));
 
@@ -68,18 +70,21 @@ export default function CalendarPage() {
           })
         );
 
-      payroll
-        .filter((p) => isSameDay(parseISO(p.date), day))
-        .forEach((p) => events.push({ kind: "pay", label: "Pay", amount: p.net_pay }));
+      if (showPayroll)
+        payroll
+          .filter((p) => isSameDay(parseISO(p.date), day))
+          .forEach((p) => events.push({ kind: "pay", label: "Pay", amount: p.net_pay }));
 
-      expenses
-        .filter((e) => e.is_recurring && isSameDay(parseISO(e.date), day))
-        .forEach((e) => events.push({ kind: "bill", label: e.description, amount: e.amount }));
+      if (showBudget) {
+        expenses
+          .filter((e) => e.is_recurring && isSameDay(parseISO(e.date), day))
+          .forEach((e) => events.push({ kind: "bill", label: e.description, amount: e.amount }));
 
-      // Projected upcoming bills (future occurrences that don't exist as records yet)
-      bills
-        .filter((b) => isSameDay(b.due, day) && day > new Date())
-        .forEach((b) => events.push({ kind: "bill", label: `${b.description} (due)`, amount: b.amount }));
+        // Projected upcoming bills (future occurrences that don't exist as records yet)
+        bills
+          .filter((b) => isSameDay(b.due, day) && day > new Date())
+          .forEach((b) => events.push({ kind: "bill", label: `${b.description} (due)`, amount: b.amount }));
+      }
 
       goals
         .filter((g) => g.deadline && isSameDay(parseISO(g.deadline), day))
@@ -87,7 +92,7 @@ export default function CalendarPage() {
 
       return { day, events };
     });
-  }, [month, sales, expenses, payroll, goals]);
+  }, [month, sales, expenses, payroll, goals, showPayroll, showBudget]);
 
   const monthTotals = useMemo(() => {
     const inMonth = (d: string) => isSameMonth(parseISO(d), month);
@@ -104,7 +109,13 @@ export default function CalendarPage() {
     <div>
       <PageHeader
         title="Calendar"
-        subtitle={`Sales ${fmtCurrency(monthTotals.sales, currency)} · Pay ${fmtCurrency(monthTotals.pay, currency)} · Spent ${fmtCurrency(monthTotals.spent, currency)}`}
+        subtitle={[
+          `Sales ${fmtCurrency(monthTotals.sales, currency)}`,
+          showPayroll ? `Pay ${fmtCurrency(monthTotals.pay, currency)}` : null,
+          showBudget ? `Spent ${fmtCurrency(monthTotals.spent, currency)}` : null,
+        ]
+          .filter(Boolean)
+          .join(" · ")}
         action={
           <div className="flex items-center gap-2">
             <button className="btn-ghost !px-2.5" onClick={() => setMonth(subMonths(month, 1))}>
@@ -167,8 +178,8 @@ export default function CalendarPage() {
         <LegendDot className="bg-emerald-400" label="Won" />
         <LegendDot className="bg-red-400" label="Lost" />
         <LegendDot className="bg-orange-400" label="Pending" />
-        <LegendDot className="bg-blue-400" label="Paydays" />
-        <LegendDot className="bg-yellow-400" label="Bills / recurring" />
+        {showPayroll && <LegendDot className="bg-blue-400" label="Paydays" />}
+        {showBudget && <LegendDot className="bg-yellow-400" label="Bills / recurring" />}
         <LegendDot className="bg-violet-400" label="Goal deadlines" />
       </div>
     </div>

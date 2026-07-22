@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Search, TrendingUp, Wallet, Clock, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { useSettings } from "@/lib/useData";
 import { fmtCurrency, fmtDate } from "@/lib/format";
 import type { Sale, Expense, PayrollEntry } from "@/lib/types";
 
@@ -22,6 +23,9 @@ export default function GlobalSearch() {
   const [loading, setLoading] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const debounce = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const settings = useSettings();
+  const showPayroll = settings?.show_payroll ?? false;
+  const showBudget = settings?.show_budget ?? false;
 
   // Cmd/Ctrl+K to open
   useEffect(() => {
@@ -59,13 +63,17 @@ export default function GlobalSearch() {
         .or(`client_name.ilike.${like},company.ilike.${like},product.ilike.${like},notes.ilike.${like},lead_source.ilike.${like}`)
         .order("date", { ascending: false })
         .limit(6),
-      supabase
-        .from("expenses")
-        .select("*")
-        .or(`description.ilike.${like},payment_method.ilike.${like},notes.ilike.${like}`)
-        .order("date", { ascending: false })
-        .limit(6),
-      supabase.from("payroll").select("*").ilike("notes", like).order("date", { ascending: false }).limit(4),
+      showBudget
+        ? supabase
+            .from("expenses")
+            .select("*")
+            .or(`description.ilike.${like},payment_method.ilike.${like},notes.ilike.${like}`)
+            .order("date", { ascending: false })
+            .limit(6)
+        : Promise.resolve({ data: [] as Expense[] }),
+      showPayroll
+        ? supabase.from("payroll").select("*").ilike("notes", like).order("date", { ascending: false }).limit(4)
+        : Promise.resolve({ data: [] as PayrollEntry[] }),
     ]);
 
     const out: Result[] = [];
@@ -95,7 +103,7 @@ export default function GlobalSearch() {
     );
     setResults(out);
     setLoading(false);
-  }, []);
+  }, [showBudget, showPayroll]);
 
   const onChange = (v: string) => {
     setQuery(v);

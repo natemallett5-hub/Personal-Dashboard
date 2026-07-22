@@ -22,6 +22,9 @@ export interface NotificationInput {
   payroll: PayrollEntry[];
   goals: Goal[];
   now: Date;
+  /** Module visibility — hidden modules produce no notifications. Default true. */
+  includeBudget?: boolean;
+  includePayroll?: boolean;
 }
 
 /** Recurring bills due within the next `windowDays`, based on last occurrence + 1 month. */
@@ -43,13 +46,22 @@ export function upcomingBills(expenses: Expense[], now: Date, windowDays = 7): {
   return out.sort((a, b) => a.due.getTime() - b.due.getTime());
 }
 
-export function buildNotifications({ sales, expenses, categories, payroll, goals, now }: NotificationInput): AppNotification[] {
+export function buildNotifications({
+  sales,
+  expenses,
+  categories,
+  payroll,
+  goals,
+  now,
+  includeBudget = true,
+  includePayroll = true,
+}: NotificationInput): AppNotification[] {
   const list: AppNotification[] = [];
   const monthStart = startOfMonth(now);
   const monthExpenses = expenses.filter((e) => parseISO(e.date) >= monthStart);
 
   // Budget exceeded / nearly exceeded
-  const budget = budgetSummary(categories, monthExpenses);
+  const budget = budgetSummary(includeBudget ? categories : [], monthExpenses);
   for (const c of budget.perCategory) {
     const cat = categories.find((x) => x.id === c.id);
     if (!cat) continue;
@@ -73,7 +85,7 @@ export function buildNotifications({ sales, expenses, categories, payroll, goals
   }
 
   // Upcoming bills (next 7 days)
-  for (const b of upcomingBills(expenses, now)) {
+  for (const b of includeBudget ? upcomingBills(expenses, now) : []) {
     const days = differenceInCalendarDays(b.due, now);
     list.push({
       id: `bill-${b.description}`,
@@ -117,7 +129,7 @@ export function buildNotifications({ sales, expenses, categories, payroll, goals
   }
 
   // No pay logged recently
-  if (payroll.length) {
+  if (includePayroll && payroll.length) {
     const lastPay = payroll
       .map((p) => parseISO(p.date))
       .sort((a, b) => b.getTime() - a.getTime())[0];

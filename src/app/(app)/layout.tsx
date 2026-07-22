@@ -18,16 +18,18 @@ import {
   X,
   CalendarDays,
   Target,
+  type LucideIcon,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { useSettings } from "@/lib/useData";
 import NotificationsBell from "@/components/NotificationsBell";
 import GlobalSearch from "@/components/GlobalSearch";
 
-const NAV = [
+const NAV: { href: string; label: string; icon: LucideIcon; module?: "budget" | "payroll" }[] = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/sales", label: "Sales", icon: TrendingUp },
-  { href: "/budget", label: "Budget", icon: Wallet },
-  { href: "/payroll", label: "Payroll", icon: Clock },
+  { href: "/budget", label: "Budget", icon: Wallet, module: "budget" },
+  { href: "/payroll", label: "Payroll", icon: Clock, module: "payroll" },
   { href: "/calendar", label: "Calendar", icon: CalendarDays },
   { href: "/goals", label: "Goals", icon: Target },
   { href: "/reports", label: "Reports", icon: FileText },
@@ -39,6 +41,13 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const { theme, setTheme } = useTheme();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const settings = useSettings();
+
+  const visibleNav = NAV.filter((item) => {
+    if (item.module === "budget") return settings?.show_budget;
+    if (item.module === "payroll") return settings?.show_payroll;
+    return true;
+  });
 
   const signOut = async () => {
     await createClient().auth.signOut();
@@ -48,7 +57,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
   const nav = (
     <nav className="flex flex-1 flex-col gap-1">
-      {NAV.map(({ href, label, icon: Icon }) => {
+      {visibleNav.map(({ href, label, icon: Icon }) => {
         const active = pathname.startsWith(href);
         return (
           <Link

@@ -29,6 +29,8 @@ export default function ReportsPage() {
   const { data: categories } = useTable<BudgetCategory>("budget_categories", "created_at");
   const settings = useSettings();
   const currency = settings?.currency ?? "AUD";
+  const showPayroll = settings?.show_payroll ?? false;
+  const showBudget = settings?.show_budget ?? false;
 
   const [period, setPeriod] = useState<Period>("monthly");
   const [customFrom, setCustomFrom] = useState(format(startOfMonth(new Date()), "yyyy-MM-dd"));
@@ -65,7 +67,7 @@ export default function ReportsPage() {
     const totalExpenses = round2(sum(rExpenses.map((e) => e.amount)));
     const netPay = round2(sum(rPayroll.map((p) => p.net_pay)));
     const hours = round2(sum(rPayroll.map((p) => p.hours_worked)));
-    const income = round2(netPay + totals.totalCommission);
+    const income = round2((showPayroll ? netPay : 0) + totals.totalCommission);
 
     // Top clients
     const clientMap = new Map<string, number>();
@@ -109,7 +111,7 @@ export default function ReportsPage() {
       rExpenses,
       rPayroll,
     };
-  }, [sales, expenses, payroll, categories, range]);
+  }, [sales, expenses, payroll, categories, range, showPayroll]);
 
   const exportData = () => ({
     periodLabel: `${format(range.from, "d MMM yyyy")} — ${format(range.to, "d MMM yyyy")}`,
@@ -120,15 +122,19 @@ export default function ReportsPage() {
       { metric: "Win rate", value: `${report.totals.winRate.toFixed(0)}%` },
       { metric: "Average sale", value: fmtCurrency(report.totals.averageSale, currency) },
       { metric: "Largest sale", value: fmtCurrency(report.totals.largestSale, currency) },
-      { metric: "Total expenses", value: fmtCurrency(report.totalExpenses, currency) },
-      { metric: "Net pay", value: fmtCurrency(report.netPay, currency) },
-      { metric: "Hours worked", value: fmtHours(report.hours) },
+      ...(showBudget ? [{ metric: "Total expenses", value: fmtCurrency(report.totalExpenses, currency) }] : []),
+      ...(showPayroll
+        ? [
+            { metric: "Net pay", value: fmtCurrency(report.netPay, currency) },
+            { metric: "Hours worked", value: fmtHours(report.hours) },
+          ]
+        : []),
       { metric: "Total income", value: fmtCurrency(report.income, currency) },
-      { metric: "Profit", value: fmtCurrency(report.profit, currency) },
+      ...(showBudget ? [{ metric: "Profit", value: fmtCurrency(report.profit, currency) }] : []),
     ],
     sales: report.rSales,
-    expenses: report.rExpenses,
-    payroll: report.rPayroll,
+    expenses: showBudget ? report.rExpenses : [],
+    payroll: showPayroll ? report.rPayroll : [],
     categoryName: (id: string | null) => categories.find((c) => c.id === id)?.name ?? "—",
   });
 
@@ -204,14 +210,18 @@ export default function ReportsPage() {
 
       <div className="mb-6 grid grid-cols-2 gap-4 md:grid-cols-4">
         <KpiCard label="Income" value={fmtCurrency(report.income, currency)} icon={DollarSign} tone="emerald" />
-        <KpiCard label="Expenses" value={fmtCurrency(report.totalExpenses, currency)} icon={TrendingDown} tone="orange" />
-        <KpiCard
-          label="Profit"
-          value={fmtCurrency(report.profit, currency)}
-          icon={Percent}
-          tone={report.profit >= 0 ? "blue" : "red"}
-        />
-        <KpiCard label="Hours Worked" value={fmtHours(report.hours)} icon={Clock} tone="violet" />
+        {showBudget && (
+          <KpiCard label="Expenses" value={fmtCurrency(report.totalExpenses, currency)} icon={TrendingDown} tone="orange" />
+        )}
+        {showBudget && (
+          <KpiCard
+            label="Profit"
+            value={fmtCurrency(report.profit, currency)}
+            icon={Percent}
+            tone={report.profit >= 0 ? "blue" : "red"}
+          />
+        )}
+        {showPayroll && <KpiCard label="Hours Worked" value={fmtHours(report.hours)} icon={Clock} tone="violet" />}
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
@@ -224,15 +234,17 @@ export default function ReportsPage() {
           <Row label="Win rate" value={`${report.totals.winRate.toFixed(0)}%`} />
         </ReportCard>
 
-        <ReportCard title="Payroll summary">
-          <Row label="Shifts" value={String(report.counts.shifts)} />
-          <Row label="Hours worked" value={fmtHours(report.hours)} />
-          <Row label="Net pay" value={fmtCurrency(report.netPay, currency)} />
-          <Row
-            label="Avg hourly (net)"
-            value={report.hours ? `${fmtCurrency(round2(report.netPay / report.hours), currency)}/h` : "—"}
-          />
-        </ReportCard>
+        {showPayroll && (
+          <ReportCard title="Payroll summary">
+            <Row label="Shifts" value={String(report.counts.shifts)} />
+            <Row label="Hours worked" value={fmtHours(report.hours)} />
+            <Row label="Net pay" value={fmtCurrency(report.netPay, currency)} />
+            <Row
+              label="Avg hourly (net)"
+              value={report.hours ? `${fmtCurrency(round2(report.netPay / report.hours), currency)}/h` : "—"}
+            />
+          </ReportCard>
+        )}
 
         <ReportCard title="Top clients">
           {report.topClients.length ? (
@@ -250,23 +262,27 @@ export default function ReportsPage() {
           )}
         </ReportCard>
 
-        <ReportCard title="Spending by category">
-          {report.byCategory.length ? (
-            report.byCategory.map((c) => <Row key={c.name} label={c.name} value={fmtCurrency(c.total, currency)} />)
-          ) : (
-            <Empty />
-          )}
-        </ReportCard>
+        {showBudget && (
+          <ReportCard title="Spending by category">
+            {report.byCategory.length ? (
+              report.byCategory.map((c) => <Row key={c.name} label={c.name} value={fmtCurrency(c.total, currency)} />)
+            ) : (
+              <Empty />
+            )}
+          </ReportCard>
+        )}
 
-        <ReportCard title="Largest expenses">
-          {report.largestExpenses.length ? (
-            report.largestExpenses.map((e) => (
-              <Row key={e.id} label={`${e.description} (${format(parseISO(e.date), "d MMM")})`} value={fmtCurrency(e.amount, currency)} />
-            ))
-          ) : (
-            <Empty />
-          )}
-        </ReportCard>
+        {showBudget && (
+          <ReportCard title="Largest expenses">
+            {report.largestExpenses.length ? (
+              report.largestExpenses.map((e) => (
+                <Row key={e.id} label={`${e.description} (${format(parseISO(e.date), "d MMM")})`} value={fmtCurrency(e.amount, currency)} />
+              ))
+            ) : (
+              <Empty />
+            )}
+          </ReportCard>
+        )}
       </div>
     </div>
   );

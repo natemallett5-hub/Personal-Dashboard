@@ -40,6 +40,8 @@ const DEFAULT_SETTINGS: Omit<Settings, "user_id"> = {
   super_rate: 12,
   default_commission_pct: 10,
   theme: "light",
+  show_payroll: false,
+  show_budget: false,
 };
 
 export function useSettings(refreshKey = 0) {

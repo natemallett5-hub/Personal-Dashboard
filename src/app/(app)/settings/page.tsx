@@ -20,6 +20,8 @@ export default function SettingsPage() {
     tax_rate: 21,
     super_rate: 12,
     default_commission_pct: 10,
+    show_payroll: false,
+    show_budget: false,
   });
 
   useEffect(() => {
@@ -30,6 +32,8 @@ export default function SettingsPage() {
         tax_rate: settings.tax_rate,
         super_rate: settings.super_rate,
         default_commission_pct: settings.default_commission_pct,
+        show_payroll: settings.show_payroll ?? false,
+        show_budget: settings.show_budget ?? false,
       });
     }
   }, [settings]);
@@ -47,7 +51,8 @@ export default function SettingsPage() {
     else {
       setSaved(true);
       refresh();
-      setTimeout(() => setSaved(false), 2500);
+      // Nav visibility reads settings on mount — reload so it updates everywhere.
+      setTimeout(() => window.location.reload(), 600);
     }
   };
 
@@ -132,6 +137,25 @@ export default function SettingsPage() {
         </div>
       </div>
 
+      <div className="card mt-6 space-y-4 p-6">
+        <h2 className="text-sm font-semibold">Modules</h2>
+        <p className="text-xs text-slate-500 dark:text-slate-400">
+          Hidden modules are removed from the navigation, dashboard, reports, calendar, notifications and search.
+        </p>
+        <ModuleToggle
+          label="Payroll"
+          description="Track shifts, pay, tax and super"
+          checked={form.show_payroll}
+          onChange={(v) => setForm({ ...form, show_payroll: v })}
+        />
+        <ModuleToggle
+          label="Budget"
+          description="Track spending categories and expenses"
+          checked={form.show_budget}
+          onChange={(v) => setForm({ ...form, show_budget: v })}
+        />
+      </div>
+
       <div className="mt-6 flex items-center gap-3">
         <button onClick={save} className="btn-primary">
           <Save size={16} /> Save settings
@@ -140,5 +164,37 @@ export default function SettingsPage() {
         {error && <span className="text-sm text-red-500">{error}</span>}
       </div>
     </div>
+  );
+}
+
+function ModuleToggle({
+  label,
+  description,
+  checked,
+  onChange,
+}: {
+  label: string;
+  description: string;
+  checked: boolean;
+  onChange: (v: boolean) => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={() => onChange(!checked)}
+      className="flex w-full items-center justify-between rounded-xl border border-slate-200 p-3 text-left transition hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800/60"
+    >
+      <span>
+        <span className="block text-sm font-medium">{label}</span>
+        <span className="block text-xs text-slate-500 dark:text-slate-400">{description}</span>
+      </span>
+      <span
+        className={`relative h-6 w-11 shrink-0 rounded-full transition ${checked ? "bg-primary" : "bg-slate-200 dark:bg-slate-700"}`}
+      >
+        <span
+          className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${checked ? "left-[22px]" : "left-0.5"}`}
+        />
+      </span>
+    </button>
   );
 }

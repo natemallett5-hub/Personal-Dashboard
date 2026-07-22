@@ -83,4 +83,6 @@ export interface Settings {
   super_rate: number;
   default_commission_pct: number;
   theme: string;
+  show_payroll: boolean;
+  show_budget: boolean;
 }
