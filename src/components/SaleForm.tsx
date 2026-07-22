@@ -5,7 +5,8 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { createClient } from "@/lib/supabase/client";
-import { commissionEarned } from "@/lib/calc";
+import { commissionEarned, round2 } from "@/lib/calc";
+import { fmtCurrency } from "@/lib/format";
 import type { Sale } from "@/lib/types";
 
 const schema = z.object({
@@ -14,6 +15,7 @@ const schema = z.object({
   company: z.string().optional(),
   amount: z.coerce.number().min(0, "Must be ≥ 0"),
   commission_pct: z.coerce.number().min(0).max(100),
+  commission_fixed: z.coerce.number().min(0),
   lead_source: z.string().optional(),
   product: z.string().optional(),
   status: z.enum(["won", "lost", "pending"]),
@@ -34,6 +36,7 @@ export default function SaleForm({
 }) {
   const [error, setError] = useState<string | null>(null);
   const base = editing ?? template;
+  const [commissionMode, setCommissionMode] = useState<"pct" | "fixed">("pct");
   const {
     register,
     handleSubmit,
@@ -48,6 +51,7 @@ export default function SaleForm({
           company: base.company ?? "",
           amount: base.amount,
           commission_pct: base.commission_pct,
+          commission_fixed: base.commission_earned,
           lead_source: base.lead_source ?? "",
           product: base.product ?? "",
           status: base.status,
@@ -57,23 +61,39 @@ export default function SaleForm({
           date: new Date().toISOString().slice(0, 10),
           status: "pending",
           commission_pct: defaultCommission,
+          commission_fixed: 0,
           amount: 0,
         },
   });
 
   const amount = Number(watch("amount")) || 0;
   const pct = Number(watch("commission_pct")) || 0;
+  const fixed = Number(watch("commission_fixed")) || 0;
+  const earned = commissionMode === "pct" ? commissionEarned(amount, pct) : round2(fixed);
 
   const onSubmit = async (data: FormData) => {
     setError(null);
     const supabase = createClient();
     const { data: userData } = await supabase.auth.getUser();
     if (!userData.user) return;
+    const commission_earned =
+      commissionMode === "pct" ? commissionEarned(data.amount, data.commission_pct) : round2(data.commission_fixed);
+    const commission_pct =
+      commissionMode === "pct"
+        ? data.commission_pct
+        : data.amount > 0
+          ? round2((data.commission_fixed / data.amount) * 100)
+          : 0;
     const payload = {
-      ...data,
+      date: data.date,
+      client_name: data.client_name,
       company: data.company || null,
+      amount: data.amount,
+      commission_pct,
+      commission_earned,
       lead_source: data.lead_source || null,
       product: data.product || null,
+      status: data.status,
       notes: data.notes || null,
       user_id: userData.user.id,
     };
@@ -114,11 +134,35 @@ export default function SaleForm({
         {errors.amount && <Err msg={errors.amount.message} />}
       </div>
       <div>
-        <label className="label">Commission %</label>
-        <input type="number" step="0.1" className="input" {...register("commission_pct")} />
-        <p className="mt-1 text-xs text-emerald-600 dark:text-emerald-400">
-          Commission: {new Intl.NumberFormat("en-AU", { style: "currency", currency: "AUD" }).format(commissionEarned(amount, pct))}
-        </p>
+        <div className="mb-1 flex items-center justify-between">
+          <label className="label !mb-0">Commission</label>
+          <div className="flex rounded-lg bg-slate-100 p-0.5 dark:bg-slate-800">
+            <button
+              type="button"
+              onClick={() => setCommissionMode("pct")}
+              className={`rounded-md px-2 py-0.5 text-xs font-medium transition ${
+                commissionMode === "pct" ? "bg-white shadow-sm dark:bg-slate-700" : "text-slate-500"
+              }`}
+            >
+              %
+            </button>
+            <button
+              type="button"
+              onClick={() => setCommissionMode("fixed")}
+              className={`rounded-md px-2 py-0.5 text-xs font-medium transition ${
+                commissionMode === "fixed" ? "bg-white shadow-sm dark:bg-slate-700" : "text-slate-500"
+              }`}
+            >
+              $
+            </button>
+          </div>
+        </div>
+        {commissionMode === "pct" ? (
+          <input type="number" step="0.1" className="input" placeholder="10" {...register("commission_pct")} />
+        ) : (
+          <input type="number" step="0.01" className="input" placeholder="0.00" {...register("commission_fixed")} />
+        )}
+        <p className="mt-1 text-xs text-emerald-600 dark:text-emerald-400">Commission: {fmtCurrency(earned)}</p>
       </div>
       <div>
         <label className="label">Lead source</label>
