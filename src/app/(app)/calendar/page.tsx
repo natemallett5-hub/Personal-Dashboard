@@ -73,10 +73,6 @@ export default function CalendarPage() {
         .forEach((p) => events.push({ kind: "pay", label: "Pay", amount: p.net_pay }));
 
       expenses
-        .filter((e) => !e.is_recurring && isSameDay(parseISO(e.date), day))
-        .forEach((e) => events.push({ kind: "expense", label: e.description, amount: e.amount }));
-
-      expenses
         .filter((e) => e.is_recurring && isSameDay(parseISO(e.date), day))
         .forEach((e) => events.push({ kind: "bill", label: e.description, amount: e.amount }));
 
@@ -173,7 +169,6 @@ export default function CalendarPage() {
         <LegendDot className="bg-orange-400" label="Pending" />
         <LegendDot className="bg-blue-400" label="Paydays" />
         <LegendDot className="bg-yellow-400" label="Bills / recurring" />
-        <LegendDot className="bg-slate-400" label="Expenses" />
         <LegendDot className="bg-violet-400" label="Goal deadlines" />
       </div>
     </div>
