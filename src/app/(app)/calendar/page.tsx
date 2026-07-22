@@ -24,15 +24,17 @@ import { sum, round2 } from "@/lib/calc";
 import type { Sale, Expense, PayrollEntry, Goal } from "@/lib/types";
 
 interface DayEvent {
-  kind: "sale" | "pay" | "bill" | "expense" | "goal";
+  kind: "won" | "lost" | "pending" | "pay" | "bill" | "expense" | "goal";
   label: string;
   amount?: number;
 }
 
 const KIND_STYLES: Record<DayEvent["kind"], string> = {
-  sale: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400",
+  won: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400",
+  lost: "bg-red-50 text-red-700 dark:bg-red-950/60 dark:text-red-400",
+  pending: "bg-orange-50 text-orange-700 dark:bg-orange-950/60 dark:text-orange-400",
   pay: "bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-400",
-  bill: "bg-orange-50 text-orange-700 dark:bg-orange-950/60 dark:text-orange-400",
+  bill: "bg-yellow-50 text-yellow-700 dark:bg-yellow-950/60 dark:text-yellow-400",
   expense: "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300",
   goal: "bg-violet-50 text-violet-700 dark:bg-violet-950/60 dark:text-violet-400",
 };
@@ -60,8 +62,8 @@ export default function CalendarPage() {
         .filter((s) => isSameDay(parseISO(s.date), day))
         .forEach((s) =>
           events.push({
-            kind: "sale",
-            label: `${s.status === "won" ? "" : s.status === "pending" ? "◌ " : "✕ "}${s.client_name}`,
+            kind: s.status,
+            label: s.client_name,
             amount: s.amount,
           })
         );
@@ -166,9 +168,11 @@ export default function CalendarPage() {
       </div>
 
       <div className="mt-4 flex flex-wrap gap-3 text-xs text-slate-500 dark:text-slate-400">
-        <LegendDot className="bg-emerald-400" label="Sales" />
+        <LegendDot className="bg-emerald-400" label="Won" />
+        <LegendDot className="bg-red-400" label="Lost" />
+        <LegendDot className="bg-orange-400" label="Pending" />
         <LegendDot className="bg-blue-400" label="Paydays" />
-        <LegendDot className="bg-orange-400" label="Bills / recurring" />
+        <LegendDot className="bg-yellow-400" label="Bills / recurring" />
         <LegendDot className="bg-slate-400" label="Expenses" />
         <LegendDot className="bg-violet-400" label="Goal deadlines" />
       </div>
