@@ -200,7 +200,7 @@ export default function DashboardPage() {
       <PageHeader title="Dashboard" subtitle={format(now, "EEEE, d MMMM yyyy")} />
 
       {/* KPI cards */}
-      <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4">
         <KpiCard label="Today's Sales" value={fmtCurrency(stats.todaySales, currency)} icon={DollarSign} tone="blue" />
         <KpiCard label="This Week" value={fmtCurrency(stats.weekSales, currency)} icon={Calendar} tone="violet" />
         <KpiCard
@@ -278,7 +278,7 @@ export default function DashboardPage() {
       )}
 
       {/* Charts */}
-      <div className="mt-6 grid gap-6 lg:grid-cols-2">
+      <div className="mt-6 grid gap-4 sm:gap-6 lg:grid-cols-2">
         <ChartCard title="Sales — last 7 days">
           <ResponsiveContainer width="100%" height={240}>
             <BarChart data={weeklyChart}>

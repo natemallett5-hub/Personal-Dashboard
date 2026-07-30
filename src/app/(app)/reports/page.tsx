@@ -208,7 +208,7 @@ export default function ReportsPage() {
         )}
       </div>
 
-      <div className="mb-6 grid grid-cols-2 gap-4 md:grid-cols-4">
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4">
         <KpiCard label="Income" value={fmtCurrency(report.income, currency)} icon={DollarSign} tone="emerald" />
         {showBudget && (
           <KpiCard label="Expenses" value={fmtCurrency(report.totalExpenses, currency)} icon={TrendingDown} tone="orange" />

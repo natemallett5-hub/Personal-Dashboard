@@ -83,7 +83,7 @@ export default function BudgetPage() {
         }
       />
 
-      <div className="mb-6 grid grid-cols-2 gap-4 md:grid-cols-4">
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4">
         <KpiCard label="Total Budget" value={fmtCurrency(summary.totalBudget, currency)} icon={Wallet} tone="blue" />
         <KpiCard label="Spent This Month" value={fmtCurrency(summary.totalSpent, currency)} icon={TrendingDown} tone="orange" />
         <KpiCard

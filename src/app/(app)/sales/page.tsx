@@ -159,7 +159,7 @@ export default function SalesPage() {
         }
       />
 
-      <div className="mb-6 grid grid-cols-2 gap-4 md:grid-cols-4">
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4">
         <KpiCard label="Revenue (won)" value={fmtCurrency(stats.totalRevenue, currency)} icon={DollarSign} tone="blue" />
         <KpiCard label="Commission" value={fmtCurrency(stats.totalCommission, currency)} icon={Target} tone="emerald" />
         <KpiCard label="Average Sale" value={fmtCurrency(stats.averageSale, currency)} icon={BarChart3} tone="violet" />

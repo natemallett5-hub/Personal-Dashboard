@@ -94,14 +94,14 @@ export default function PayrollPage() {
         }
       />
 
-      <div className="mb-6 grid grid-cols-2 gap-4 md:grid-cols-4">
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4">
         <KpiCard label="Hours (month)" value={fmtHours(stats.monthHours)} icon={Clock} tone="blue" />
         <KpiCard label="Net Pay (month)" value={fmtCurrency(stats.monthNet, currency)} icon={DollarSign} tone="emerald" />
         <KpiCard label="Tax Withheld (month)" value={fmtCurrency(stats.monthTax, currency)} icon={Landmark} tone="orange" />
         <KpiCard label="Super (month)" value={fmtCurrency(stats.monthSuper, currency)} icon={PiggyBank} tone="violet" />
       </div>
 
-      <div className="mb-6 grid grid-cols-2 gap-4 md:grid-cols-3">
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3">
         <div className="card p-4">
           <p className="text-xs text-slate-500 dark:text-slate-400">Gross pay — this year</p>
           <p className="mt-1 text-lg font-semibold tabular-nums">{fmtCurrency(stats.yearGross, currency)}</p>

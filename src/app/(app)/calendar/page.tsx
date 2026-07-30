@@ -131,7 +131,8 @@ export default function CalendarPage() {
         }
       />
 
-      <div className="card overflow-hidden">
+      <div className="card overflow-x-auto">
+        <div className="min-w-[600px]">
         <div className="grid grid-cols-7 border-b border-slate-200 text-center text-xs font-medium text-slate-500 dark:border-slate-800 dark:text-slate-400">
           {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => (
             <div key={d} className="py-2">
@@ -143,7 +144,7 @@ export default function CalendarPage() {
           {days.map(({ day, events }, i) => (
             <div
               key={i}
-              className={`min-h-24 border-b border-r border-slate-100 p-1.5 dark:border-slate-800/60 ${
+              className={`min-h-20 border-b border-r border-slate-100 p-1.5 sm:min-h-24 dark:border-slate-800/60 ${
                 isSameMonth(day, month) ? "" : "bg-slate-50/60 opacity-50 dark:bg-slate-900/40"
               }`}
             >
@@ -171,6 +172,7 @@ export default function CalendarPage() {
               </div>
             </div>
           ))}
+        </div>
         </div>
       </div>
 

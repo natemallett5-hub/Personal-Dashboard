@@ -13,12 +13,12 @@ export function PageHeader({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-        {subtitle && <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">{subtitle}</p>}
+    <div className="mb-5 flex flex-wrap items-center justify-between gap-3 sm:mb-6">
+      <div className="min-w-0">
+        <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">{title}</h1>
+        {subtitle && <p className="mt-0.5 truncate text-sm text-slate-500 dark:text-slate-400">{subtitle}</p>}
       </div>
-      {action}
+      <div className="flex flex-wrap gap-2">{action}</div>
     </div>
   );
 }
@@ -44,15 +44,15 @@ export function KpiCard({
     violet: "bg-violet-50 text-violet-600 dark:bg-violet-950/60 dark:text-violet-400",
   };
   return (
-    <div className="card p-4">
+    <div className="card p-3.5 sm:p-4">
       <div className="flex items-start justify-between">
-        <div className={`flex h-9 w-9 items-center justify-center rounded-xl ${tones[tone]}`}>
-          <Icon size={18} />
+        <div className={`flex h-8 w-8 items-center justify-center rounded-xl sm:h-9 sm:w-9 ${tones[tone]}`}>
+          <Icon size={17} />
         </div>
         {change !== undefined && <Trend change={change} />}
       </div>
-      <p className="mt-3 text-xl font-semibold tabular-nums">{value}</p>
-      <p className="text-xs text-slate-500 dark:text-slate-400">{label}</p>
+      <p className="mt-2.5 truncate text-lg font-semibold tabular-nums sm:mt-3 sm:text-xl">{value}</p>
+      <p className="truncate text-xs text-slate-500 dark:text-slate-400">{label}</p>
     </div>
   );
 }
