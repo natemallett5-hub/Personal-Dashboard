@@ -4,6 +4,8 @@ import { NextResponse, type NextRequest } from "next/server";
 type CookieToSet = { name: string; value: string; options?: CookieOptions };
 
 const PUBLIC_PATHS = ["/login", "/signup", "/forgot-password"];
+// Reachable both with and without a session (recovery links create a session mid-page)
+const NEUTRAL_PATHS = ["/reset-password"];
 
 export async function middleware(request: NextRequest) {
   let response = NextResponse.next({ request });
@@ -33,6 +35,9 @@ export async function middleware(request: NextRequest) {
 
   const { pathname } = request.nextUrl;
   const isPublic = PUBLIC_PATHS.some((p) => pathname.startsWith(p));
+  const isNeutral = NEUTRAL_PATHS.some((p) => pathname.startsWith(p));
+
+  if (isNeutral) return response;
 
   if (!user && !isPublic) {
     return NextResponse.redirect(new URL("/login", request.url));

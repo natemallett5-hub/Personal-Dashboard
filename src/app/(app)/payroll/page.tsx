@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { startOfMonth, startOfYear, parseISO, isBefore, format } from "date-fns";
-import { Plus, Clock, DollarSign, Landmark, PiggyBank, Trash2, Download, Briefcase } from "lucide-react";
+import { Plus, Clock, DollarSign, Landmark, PiggyBank, Trash2, Download, Briefcase, Pencil } from "lucide-react";
 import { PageHeader, KpiCard, Modal, Spinner } from "@/components/ui";
 import { useTable, useSettings, useRefresh } from "@/lib/useData";
 import { createClient } from "@/lib/supabase/client";
@@ -25,6 +25,7 @@ export default function PayrollPage() {
   const [shiftModal, setShiftModal] = useState(false);
   const [employerModal, setEmployerModal] = useState(false);
   const [entryMode, setEntryMode] = useState<"manual" | "shift">("manual");
+  const [editingEntry, setEditingEntry] = useState<PayrollEntry | null>(null);
 
   const stats = useMemo(() => {
     const monthStart = startOfMonth(new Date());
@@ -86,7 +87,7 @@ export default function PayrollPage() {
             <button onClick={() => setEmployerModal(true)} className="btn-ghost">
               <Briefcase size={16} /> Employer
             </button>
-            <button onClick={() => setShiftModal(true)} className="btn-primary">
+            <button onClick={() => { setEditingEntry(null); setShiftModal(true); }} className="btn-primary">
               <Plus size={16} /> Add pay
             </button>
           </div>
@@ -152,12 +153,20 @@ export default function PayrollPage() {
                     {fmtCurrency(e.net_pay, currency)}
                   </td>
                   <td className="px-4 py-3 text-right">
-                    <button
-                      className="rounded-lg p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-950/40"
-                      onClick={() => removeEntry(e.id)}
-                    >
-                      <Trash2 size={14} />
-                    </button>
+                    <div className="flex justify-end gap-1">
+                      <button
+                        className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                        onClick={() => { setEditingEntry(e); setShiftModal(true); }}
+                      >
+                        <Pencil size={14} />
+                      </button>
+                      <button
+                        className="rounded-lg p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-950/40"
+                        onClick={() => removeEntry(e.id)}
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -173,29 +182,36 @@ export default function PayrollPage() {
         </div>
       </div>
 
-      <Modal open={shiftModal} onClose={() => setShiftModal(false)} title="Add pay" wide>
-        <div className="mb-4 flex rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
-          <button
-            type="button"
-            onClick={() => setEntryMode("manual")}
-            className={`flex-1 rounded-lg px-3 py-1.5 text-sm font-medium transition ${
-              entryMode === "manual" ? "bg-white shadow-sm dark:bg-slate-700" : "text-slate-500"
-            }`}
-          >
-            Pay amounts
-          </button>
-          <button
-            type="button"
-            onClick={() => setEntryMode("shift")}
-            className={`flex-1 rounded-lg px-3 py-1.5 text-sm font-medium transition ${
-              entryMode === "shift" ? "bg-white shadow-sm dark:bg-slate-700" : "text-slate-500"
-            }`}
-          >
-            Shift (auto-calculate)
-          </button>
-        </div>
-        {entryMode === "manual" ? (
-          <ManualPayForm employers={employers} onSaved={() => { setShiftModal(false); refresh(); }} />
+      <Modal open={shiftModal} onClose={() => setShiftModal(false)} title={editingEntry ? "Edit pay" : "Add pay"} wide>
+        {!editingEntry && (
+          <div className="mb-4 flex rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
+            <button
+              type="button"
+              onClick={() => setEntryMode("manual")}
+              className={`flex-1 rounded-lg px-3 py-1.5 text-sm font-medium transition ${
+                entryMode === "manual" ? "bg-white shadow-sm dark:bg-slate-700" : "text-slate-500"
+              }`}
+            >
+              Pay amounts
+            </button>
+            <button
+              type="button"
+              onClick={() => setEntryMode("shift")}
+              className={`flex-1 rounded-lg px-3 py-1.5 text-sm font-medium transition ${
+                entryMode === "shift" ? "bg-white shadow-sm dark:bg-slate-700" : "text-slate-500"
+              }`}
+            >
+              Shift (auto-calculate)
+            </button>
+          </div>
+        )}
+        {editingEntry || entryMode === "manual" ? (
+          <ManualPayForm
+            key={editingEntry?.id ?? "new"}
+            employers={employers}
+            editing={editingEntry}
+            onSaved={() => { setShiftModal(false); refresh(); }}
+          />
         ) : (
           <ShiftForm
             employers={employers}
@@ -230,7 +246,15 @@ const manualPaySchema = z
   });
 type ManualPayFormData = z.infer<typeof manualPaySchema>;
 
-function ManualPayForm({ employers, onSaved }: { employers: Employer[]; onSaved: () => void }) {
+function ManualPayForm({
+  employers,
+  editing,
+  onSaved,
+}: {
+  employers: Employer[];
+  editing?: PayrollEntry | null;
+  onSaved: () => void;
+}) {
   const [error, setError] = useState<string | null>(null);
   const {
     register,
@@ -239,12 +263,22 @@ function ManualPayForm({ employers, onSaved }: { employers: Employer[]; onSaved:
     formState: { errors, isSubmitting },
   } = useForm<ManualPayFormData>({
     resolver: zodResolver(manualPaySchema),
-    defaultValues: {
-      date: new Date().toISOString().slice(0, 10),
-      employer_id: employers[0]?.id ?? "",
-      super_amount: 0,
-      hours_worked: 0,
-    },
+    defaultValues: editing
+      ? {
+          date: editing.date,
+          employer_id: editing.employer_id ?? employers[0]?.id ?? "",
+          gross_pay: editing.gross_pay,
+          net_pay: editing.net_pay,
+          super_amount: editing.super_amount,
+          hours_worked: editing.hours_worked,
+          notes: editing.notes ?? "",
+        }
+      : {
+          date: new Date().toISOString().slice(0, 10),
+          employer_id: employers[0]?.id ?? "",
+          super_amount: 0,
+          hours_worked: 0,
+        },
   });
 
   const gross = Number(watch("gross_pay")) || 0;
@@ -256,25 +290,30 @@ function ManualPayForm({ employers, onSaved }: { employers: Employer[]; onSaved:
     const supabase = createClient();
     const { data: userData } = await supabase.auth.getUser();
     if (!userData.user) return;
-    const { error } = await supabase.from("payroll").insert({
+    const payload = {
       user_id: userData.user.id,
       employer_id: data.employer_id || null,
       date: data.date,
-      start_time: null,
-      finish_time: null,
-      break_minutes: 0,
       hours_worked: data.hours_worked,
       hourly_rate: data.hours_worked > 0 ? round2(data.gross_pay / data.hours_worked) : 0,
-      penalty_multiplier: 1,
-      overtime_hours: 0,
-      bonuses: 0,
-      commission: 0,
       gross_pay: data.gross_pay,
       tax_withheld: round2(Math.max(data.gross_pay - data.net_pay, 0)),
       super_amount: data.super_amount,
       net_pay: data.net_pay,
       notes: data.notes || null,
-    });
+    };
+    const { error } = editing
+      ? await supabase.from("payroll").update(payload).eq("id", editing.id)
+      : await supabase.from("payroll").insert({
+          ...payload,
+          start_time: null,
+          finish_time: null,
+          break_minutes: 0,
+          penalty_multiplier: 1,
+          overtime_hours: 0,
+          bonuses: 0,
+          commission: 0,
+        });
     if (error) setError(error.message);
     else onSaved();
   };
@@ -330,7 +369,7 @@ function ManualPayForm({ employers, onSaved }: { employers: Employer[]; onSaved:
       {error && <p className="text-sm text-red-500 sm:col-span-2">{error}</p>}
       <div className="sm:col-span-2">
         <button className="btn-primary w-full" disabled={isSubmitting}>
-          {isSubmitting ? "Saving…" : "Add pay"}
+          {isSubmitting ? "Saving…" : editing ? "Save changes" : "Add pay"}
         </button>
       </div>
     </form>

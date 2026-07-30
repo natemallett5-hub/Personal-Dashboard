@@ -25,6 +25,7 @@ export default function BudgetPage() {
   const [expenseModal, setExpenseModal] = useState(false);
   const [categoryModal, setCategoryModal] = useState(false);
   const [editingCategory, setEditingCategory] = useState<BudgetCategory | null>(null);
+  const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
 
   const monthStart = startOfMonth(new Date());
   const monthExpenses = useMemo(
@@ -75,7 +76,7 @@ export default function BudgetPage() {
             <button onClick={() => { setEditingCategory(null); setCategoryModal(true); }} className="btn-ghost">
               <Plus size={16} /> Category
             </button>
-            <button onClick={() => setExpenseModal(true)} className="btn-primary">
+            <button onClick={() => { setEditingExpense(null); setExpenseModal(true); }} className="btn-primary">
               <Plus size={16} /> Expense
             </button>
           </div>
@@ -186,12 +187,20 @@ export default function BudgetPage() {
                     <td className="px-4 py-3 text-slate-500">{e.payment_method ?? "—"}</td>
                     <td className="px-4 py-3 text-right font-medium tabular-nums">{fmtCurrency(e.amount, currency)}</td>
                     <td className="px-4 py-3 text-right">
-                      <button
-                        className="rounded-lg p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-950/40"
-                        onClick={() => removeExpense(e.id)}
-                      >
-                        <Trash2 size={14} />
-                      </button>
+                      <div className="flex justify-end gap-1">
+                        <button
+                          className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                          onClick={() => { setEditingExpense(e); setExpenseModal(true); }}
+                        >
+                          <Pencil size={14} />
+                        </button>
+                        <button
+                          className="rounded-lg p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-950/40"
+                          onClick={() => removeExpense(e.id)}
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 );
@@ -208,8 +217,13 @@ export default function BudgetPage() {
         </div>
       </div>
 
-      <Modal open={expenseModal} onClose={() => setExpenseModal(false)} title="New expense">
-        <ExpenseForm categories={categories} onSaved={() => { setExpenseModal(false); refresh(); }} />
+      <Modal open={expenseModal} onClose={() => setExpenseModal(false)} title={editingExpense ? "Edit expense" : "New expense"}>
+        <ExpenseForm
+          key={editingExpense?.id ?? "new"}
+          categories={categories}
+          editing={editingExpense}
+          onSaved={() => { setExpenseModal(false); refresh(); }}
+        />
       </Modal>
       <Modal open={categoryModal} onClose={() => setCategoryModal(false)} title={editingCategory ? "Edit category" : "New category"}>
         <CategoryForm
@@ -235,7 +249,15 @@ const expenseSchema = z.object({
 });
 type ExpenseFormData = z.infer<typeof expenseSchema>;
 
-function ExpenseForm({ categories, onSaved }: { categories: BudgetCategory[]; onSaved: () => void }) {
+function ExpenseForm({
+  categories,
+  editing,
+  onSaved,
+}: {
+  categories: BudgetCategory[];
+  editing?: Expense | null;
+  onSaved: () => void;
+}) {
   const [error, setError] = useState<string | null>(null);
   const {
     register,
@@ -243,7 +265,17 @@ function ExpenseForm({ categories, onSaved }: { categories: BudgetCategory[]; on
     formState: { errors, isSubmitting },
   } = useForm<ExpenseFormData>({
     resolver: zodResolver(expenseSchema),
-    defaultValues: { date: new Date().toISOString().slice(0, 10), is_recurring: false },
+    defaultValues: editing
+      ? {
+          date: editing.date,
+          category_id: editing.category_id ?? "",
+          description: editing.description,
+          amount: editing.amount,
+          payment_method: editing.payment_method ?? "",
+          is_recurring: editing.is_recurring,
+          notes: editing.notes ?? "",
+        }
+      : { date: new Date().toISOString().slice(0, 10), is_recurring: false },
   });
 
   const onSubmit = async (data: ExpenseFormData) => {
@@ -251,13 +283,16 @@ function ExpenseForm({ categories, onSaved }: { categories: BudgetCategory[]; on
     const supabase = createClient();
     const { data: userData } = await supabase.auth.getUser();
     if (!userData.user) return;
-    const { error } = await supabase.from("expenses").insert({
+    const payload = {
       ...data,
       payment_method: data.payment_method || null,
       notes: data.notes || null,
       is_recurring: !!data.is_recurring,
       user_id: userData.user.id,
-    });
+    };
+    const { error } = editing
+      ? await supabase.from("expenses").update(payload).eq("id", editing.id)
+      : await supabase.from("expenses").insert(payload);
     if (error) setError(error.message);
     else onSaved();
   };
@@ -307,7 +342,7 @@ function ExpenseForm({ categories, onSaved }: { categories: BudgetCategory[]; on
       {error && <p className="text-sm text-red-500 sm:col-span-2">{error}</p>}
       <div className="sm:col-span-2">
         <button className="btn-primary w-full" disabled={isSubmitting}>
-          {isSubmitting ? "Saving…" : "Add expense"}
+          {isSubmitting ? "Saving…" : editing ? "Save changes" : "Add expense"}
         </button>
       </div>
     </form>
